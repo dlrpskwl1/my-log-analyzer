@@ -1,0 +1,58 @@
+<th:block xmlns:th="http://www.thymeleaf.org" th:fragment="tool(kind)">
+  <div class="visual-tool" th:with="heat=${kind == 'heatmap'}" th:attr="data-visual-tool=${kind}">
+    <h2 th:text="${heat ? '시간대 × 심각도 히트맵' : '수집원별 심각도 구성'}"></h2>
+    <form data-visual-form class="inline-form" th:attr="aria-label=${heat ? '히트맵 조회 조건' : '수집원 구성 조회 조건'}">
+      <label>조회 기간
+        <select name="hours">
+          <option value="6">최근 6시간 · 15분 칸</option>
+          <option value="24" selected>최근 24시간 · 1시간 칸</option>
+          <option value="72">최근 72시간 · 3시간 칸</option>
+        </select></label>
+      <label>수집원
+        <select name="source">
+          <option value="">전체 수집원</option>
+          <optgroup th:each="device : ${devices}" th:label="${device.name()}">
+            <option th:each="input : ${device.sources()}" th:value="|${device.id()}~${input.code()}|"
+                    th:text="|${device.name()} / ${input.label()}|"></option>
+          </optgroup>
+        </select></label>
+      <button type="submit" class="primary">조회</button>
+    </form>
+    <fieldset class="inline-form visual-view" data-visual-view>
+      <legend>차트 표시 (다시 조회하지 않음)</legend>
+      <th:block th:if="${heat}">
+        <label class="check"><input type="radio" name="scale" value="all" checked>색 기준: 전체 최댓값</label>
+        <label class="check"><input type="radio" name="scale" value="row">색 기준: 심각도별 최댓값</label>
+      </th:block>
+      <th:block th:unless="${heat}">
+        <label class="check"><input type="radio" name="unit" value="count" checked>건수</label>
+        <label class="check"><input type="radio" name="unit" value="share">수집원 내 비율(%)</label>
+        <label class="check"><input type="checkbox" name="decal">무늬 채우기 (색 구분 보조)</label>
+      </th:block>
+    </fieldset>
+
+    <details class="visual-method">
+      <summary>분석 방법과 범위</summary>
+      <ul th:if="${heat}">
+        <li>선택 기간을 KST 기준 24칸으로 나눕니다. 마지막 칸은 진행 중인 구간이므로 건수가 적게 보일 수 있습니다.</li>
+        <li>칸 색은 해당 구간·심각도의 이벤트 건수입니다. ‘심각도별 최댓값’은 각 행을 그 심각도의 최댓값으로 나누어 색칠하므로 건수가 적은 ERROR·CRITICAL의 시간 패턴이 드러나지만, 행끼리 색을 비교하면 안 됩니다.</li>
+        <li>정확한 건수는 아래 표와 칸 선택 결과에서 확인하세요.</li>
+      </ul>
+      <ul th:unless="${heat}">
+        <li>디바이스·로그 수집원별 심각도 건수를 쌓습니다. 건수가 많은 12개를 표시하고 나머지는 ‘기타’ 한 줄로 합칩니다.</li>
+        <li>CRITICAL부터 쌓아 심각한 수준이 같은 기준선에서 비교되도록 했습니다. ‘비율’은 수집원마다 합계를 100%로 맞추므로 규모는 ‘건수’로 확인하세요.</li>
+        <li>범례를 눌러 심각도를 숨길 수 있습니다. 숨겨도 비율의 분모는 전체 심각도 합계입니다.</li>
+      </ul>
+      <p>최신 이벤트부터 최대 20,000건을 집계합니다. 상한에 도달하면 오래된 구간이 실제보다 적게 집계됩니다. 합성 로그는 상단 더미데이터 스위치가 켜져 있을 때만 포함됩니다.</p>
+    </details>
+
+    <p class="visual-scope" data-visual-scope role="status" aria-live="polite">조회 중…</p>
+    <figure class="visual-figure">
+      <div class="visual-chart" data-visual-chart role="img" aria-label="차트를 불러오는 중"
+           th:attr="aria-describedby=|visual-${kind}-table|"></div>
+      <figcaption data-visual-detail aria-live="polite"
+                  th:text="${heat ? '칸을 선택하면 해당 구간의 건수와 비중을 표시합니다.' : '막대에 마우스를 올리면 수집원별 건수를 표시합니다.'}"></figcaption>
+    </figure>
+    <div data-visual-table th:attr="data-table-id=|visual-${kind}-table|"></div>
+  </div>
+</th:block>

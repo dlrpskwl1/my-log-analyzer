@@ -1,0 +1,21 @@
+{
+  "seed": 42,
+  "events": 1000,
+  "incidents": [
+    {
+      "start": "2026-01-01T01:36:00+00:00",
+      "endExclusive": "2026-01-01T01:43:00+00:00",
+      "rootHost": "san-lab"
+    },
+    {
+      "start": "2026-01-01T01:55:00+00:00",
+      "endExclusive": "2026-01-01T02:01:00+00:00",
+      "rootHost": "network-lab"
+    },
+    {
+      "start": "2026-01-01T02:22:00+00:00",
+      "endExclusive": "2026-01-01T02:28:00+00:00",
+      "rootHost": "server-lab"
+    }
+  ]
+}

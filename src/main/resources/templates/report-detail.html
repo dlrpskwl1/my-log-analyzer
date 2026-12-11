@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title th:text="${mode == 'comparison'} ? |보고서 비교 · ${comparison.before().report().title()} ↔ ${comparison.after().report().title()} · MY Log Analyzer| : |${detail.report().title()} · MY Log Analyzer|">MY Log Analyzer report</title>
+  <link rel="stylesheet" th:href="@{/css/reports.css}">
+  <script th:src="@{/js/report-print.js}" defer></script>
+</head>
+<body class="report-page">
+<nav class="report-toolbar" aria-label="보고서 도구">
+  <a th:href="@{/console/reports}">← Report center</a>
+  <button type="button" data-print>인쇄 / PDF 저장</button>
+  <span>A4 세로 · 배경 그래픽 인쇄를 켜면 색상이 유지됩니다.</span>
+</nav>
+
+<!-- ================================================================ single report -->
+<main th:if="${mode == 'report'}" class="report-sheet" th:with="d=${detail}, r=${detail.report()}">
+  <header class="report-head">
+    <p class="report-brand">MY Log Analyzer · 운영 로그 보고서</p>
+    <h1 th:text="${r.title()}">Report title</h1>
+    <dl class="report-meta">
+      <div><dt>보고 기간</dt><dd th:text="|${d.period()} (${d.duration()})|"></dd></div>
+      <div><dt>유형</dt><dd th:text="${d.kindName()}"></dd></div>
+      <div><dt>결재 단계</dt><dd th:text="${d.stageName()}"></dd></div>
+      <div><dt>생성</dt><dd th:text="${d.created()}"></dd></div>
+      <div><dt>데이터</dt><dd th:text="${r.includesSamples()} ? '실로그 + 더미데이터(합성)' : '실로그'"></dd></div>
+      <div><dt>보고서 ID</dt><dd class="mono" th:text="${r.id()}"></dd></div>
+    </dl>
+    <p class="report-comment" th:unless="${#strings.isEmpty(r.comment())}"><strong>결재 코멘트</strong> <span th:text="${r.comment()}"></span></p>
+  </header>
+
+  <section class="report-section" aria-labelledby="summary-heading">
+    <h2 id="summary-heading">1. 요약</h2>
+    <th:block th:replace="~{report-detail :: verdict(${d})}"></th:block>
+    <ul class="report-list"><li th:each="line : ${d.findings()}" th:text="${line}"></li></ul>
+  </section>
+
+  <section class="report-section" aria-labelledby="severity-heading">
+    <h2 id="severity-heading">2. 심각도 분포</h2>
+    <th:block th:replace="~{report-detail :: severity(${d})}"></th:block>
+  </section>
+
+  <section class="report-section" aria-labelledby="trend-heading">
+    <h2 id="trend-heading">3. 기간 내 추이</h2>
+    <th:block th:replace="~{report-detail :: trend(${d})}"></th:block>
+    <details class="report-table-wrap" th:if="${d.trendAvailable()}" open>
+      <summary>구간별 집계 표</summary>
+      <table class="report-table">
+        <thead><tr><th scope="col">구간 (KST)</th><th scope="col">상태</th><th scope="col" th:each="level : ${levels}" th:text="${level}"></th><th scope="col">합계</th></tr></thead>
+        <tbody><tr th:each="row : ${d.rows()}" th:classappend="${row.status() == 'NOT_ELAPSED'} ? 'pending'">
+          <td th:text="${row.range()}"></td><td th:text="${row.statusName()}"></td>
+          <td class="num" th:each="level : ${levels}" th:text="${row.counts().get(level)}"></td>
+          <td class="num" th:text="${row.total()}"></td>
+        </tr></tbody>
+      </table>
+    </details>
+  </section>
+
+  <section class="report-section" aria-labelledby="action-heading">
+    <h2 id="action-heading">4. 해석과 권장 조치</h2>
+    <ol class="report-list"><li th:each="line : ${d.actions()}" th:text="${line}"></li></ol>
+  </section>
+
+  <section class="report-section notes" aria-labelledby="note-heading">
+    <h2 id="note-heading">5. 데이터 기준과 한계</h2>
+    <ul class="report-list"><li th:each="line : ${d.notes()}" th:text="${line}"></li></ul>
+  </section>
+  <footer class="report-foot"><span th:text="|${r.title()} · ${d.period()}|"></span><span>저장된 스냅샷 기준 · MY Log Analyzer</span></footer>
+</main>
+
+<!-- ================================================================ comparison -->
+<main th:if="${mode == 'comparison'}" class="report-sheet" th:with="c=${comparison}, a=${comparison.before()}, b=${comparison.after()}">
+  <header class="report-head">
+    <p class="report-brand">MY Log Analyzer · 보고서 비교</p>
+    <h1 th:text="|${a.report().title()} ↔ ${b.report().title()}|">Comparison</h1>
+  </header>
+
+  <section class="report-section" aria-labelledby="pair-heading">
+    <h2 id="pair-heading">1. 비교 대상</h2>
+    <div class="report-pair">
+      <th:block th:replace="~{report-detail :: card(${a}, '기준')}"></th:block>
+      <th:block th:replace="~{report-detail :: card(${b}, '비교')}"></th:block>
+    </div>
+    <ul class="report-list"><li th:each="line : ${c.findings()}" th:text="${line}"></li></ul>
+  </section>
+
+  <section class="report-section" aria-labelledby="diff-heading">
+    <h2 id="diff-heading">2. 심각도별 비교</h2>
+    <p class="report-hint">막대 길이는 두 보고서 전체에서 가장 큰 심각도 건수를 100%로 한 상대 길이입니다. 옅은 막대가 기준, 진한 막대가 비교입니다.</p>
+    <table class="report-table diff">
+      <thead><tr><th scope="col">심각도</th><th scope="col">기준 · 비교 (막대)</th><th scope="col">기준</th><th scope="col">비교</th><th scope="col">차이</th><th scope="col">변화율</th><th scope="col">일평균 기준 → 비교</th></tr></thead>
+      <tbody><tr th:each="row : ${c.deltas()}">
+        <th scope="row"><span class="swatch" th:classappend="|sev-${row.level()}|" aria-hidden="true"></span> <span th:text="|${row.level()} · ${row.name()}|"></span></th>
+        <td class="bars">
+          <svg viewBox="0 0 100 14" preserveAspectRatio="none" role="img" th:attr="aria-label=|${row.level()} 기준 ${row.before()}건, 비교 ${row.after()}건|">
+            <rect class="track" x="0" y="0" width="100" height="6"></rect>
+            <rect class="base" th:classappend="|sev-${row.level()}|" x="0" y="0" height="6" th:attr="width=${row.beforeWidth()}"></rect>
+            <rect class="track" x="0" y="8" width="100" height="6"></rect>
+            <rect th:classappend="|sev-${row.level()}|" x="0" y="8" height="6" th:attr="width=${row.afterWidth()}"></rect>
+          </svg>
+        </td>
+        <td class="num" th:text="${row.before()}"></td><td class="num" th:text="${row.after()}"></td>
+        <td class="num" th:classappend="${row.delta() > 0} ? 'up' : (${row.delta() < 0} ? 'down')" th:text="${row.delta() > 0} ? |▲ +${row.delta()}| : (${row.delta() < 0} ? |▼ ${row.delta()}| : '0')"></td>
+        <td class="num" th:text="${row.change()}"></td>
+        <td class="num" th:text="|${row.beforeRate()} → ${row.afterRate()}|"></td>
+      </tr></tbody>
+    </table>
+  </section>
+
+  <section class="report-section" aria-labelledby="ctrend-heading">
+    <h2 id="ctrend-heading">3. 각 보고 기간의 추이 (나란히 보기)</h2>
+    <div class="report-pair">
+      <article class="report-card">
+        <h3><span class="tag">기준</span> <span th:text="${a.period()}"></span></h3>
+        <th:block th:replace="~{report-detail :: trend(${a})}"></th:block>
+      </article>
+      <article class="report-card">
+        <h3><span class="tag">비교</span> <span th:text="${b.period()}"></span></h3>
+        <th:block th:replace="~{report-detail :: trend(${b})}"></th:block>
+      </article>
+    </div>
+  </section>
+
+  <section class="report-section" aria-labelledby="caction-heading">
+    <h2 id="caction-heading">4. 해석과 권장 조치</h2>
+    <ol class="report-list"><li th:each="line : ${c.actions()}" th:text="${line}"></li></ol>
+  </section>
+
+  <section class="report-section notes" aria-labelledby="cnote-heading">
+    <h2 id="cnote-heading">5. 데이터 기준과 한계</h2>
+    <ul class="report-list"><li th:each="line : ${c.notes()}" th:text="${line}"></li></ul>
+  </section>
+  <footer class="report-foot"><span th:text="|${a.period()} ↔ ${b.period()}|"></span><span>저장된 스냅샷 기준 · MY Log Analyzer</span></footer>
+</main>
+
+<!-- ================================================================ fragments (definitions only, never rendered here) -->
+<th:block th:if="${false}">
+  <article th:fragment="card(side, tag)" class="report-card">
+    <h3><span class="tag" th:text="${tag}"></span> <span th:text="${side.report().title()}"></span></h3>
+    <dl class="report-meta compact">
+      <div><dt>기간</dt><dd th:text="${side.period()}"></dd></div>
+      <div><dt>길이</dt><dd th:text="${side.duration()}"></dd></div>
+      <div><dt>유형·단계</dt><dd th:text="|${side.kindName()} · ${side.stageName()}|"></dd></div>
+      <div><dt>생성</dt><dd th:text="${side.created()}"></dd></div>
+      <div><dt>데이터</dt><dd th:text="${side.report().includesSamples()} ? '실로그 + 더미데이터' : '실로그'"></dd></div>
+      <div><dt>이벤트</dt><dd th:text="|${#numbers.formatInteger(side.total(),1,'COMMA')}건|"></dd></div>
+      <div><dt>추이</dt><dd th:text="${side.trendAvailable()} ? '저장됨' : '저장되지 않음(이전 형식)'"></dd></div>
+    </dl>
+    <th:block th:replace="~{report-detail :: verdict(${side})}"></th:block>
+  </article>
+
+  <div th:fragment="verdict(d)" class="verdict" th:classappend="${d.assessment().code()}">
+    <span class="verdict-icon" aria-hidden="true" th:text="${d.assessment().code() == 'ALERT'} ? '!' : (${d.assessment().code() == 'WATCH'} ? '△' : (${d.assessment().code() == 'STABLE'} ? '✓' : '–'))"></span>
+    <div><strong th:text="|판정: ${d.assessment().label()}|"></strong> <span th:text="${d.assessment().reason()}"></span></div>
+  </div>
+
+  <div th:fragment="severity(d)" class="severity-block">
+    <svg class="share-bar" viewBox="0 0 100 8" preserveAspectRatio="none" role="img"
+         aria-label="심각도 비중 막대. 정확한 건수와 비중은 아래 표에 있습니다.">
+      <rect class="track" x="0" y="0" width="100" height="8"></rect>
+      <rect th:each="s : ${d.shares()}" th:if="${s.count() > 0}" th:classappend="|sev-${s.level()}|" y="0" height="8"
+            th:attr="x=${s.x()},width=${s.width()}"><title th:text="|${s.level()} ${s.count()}건 (${s.percent()})|"></title></rect>
+    </svg>
+    <table class="report-table">
+      <thead><tr><th scope="col">심각도</th><th scope="col">의미</th><th scope="col">건수</th><th scope="col">비중</th></tr></thead>
+      <tbody><tr th:each="s : ${d.shares()}">
+        <th scope="row"><span class="swatch" th:classappend="|sev-${s.level()}|" aria-hidden="true"></span> <span th:text="${s.level()}"></span></th>
+        <td th:text="${s.name()}"></td><td class="num" th:text="${#numbers.formatInteger(s.count(),1,'COMMA')}"></td><td class="num" th:text="${s.percent()}"></td>
+      </tr></tbody>
+      <tfoot><tr><th scope="row">합계</th><td></td><td class="num" th:text="${#numbers.formatInteger(d.total(),1,'COMMA')}"></td><td class="num" th:text="${d.total() > 0} ? '100%' : '—'"></td></tr></tfoot>
+    </table>
+  </div>
+
+  <div th:fragment="trend(d)" class="trend-block">
+    <p class="report-hint" th:text="${d.trendState()}"></p>
+    <div th:unless="${d.trendAvailable()}" class="unavailable" role="note">
+      <strong>추이 정보 없음</strong> · 이 보고서에는 구간별 집계가 저장되어 있지 않습니다. 합계만 표시합니다.
+    </div>
+    <th:block th:if="${d.trendAvailable()}" th:with="ch=${d.chart()}">
+      <ul class="legend" aria-label="범례">
+        <li th:each="level : ${levels}"><span class="swatch" th:classappend="|sev-${level}|" aria-hidden="true"></span> <span th:text="${level}"></span></li>
+        <li><span class="swatch pending-swatch" aria-hidden="true"></span> 미경과(생성 시점 이후)</li>
+      </ul>
+      <svg class="trend-chart" viewBox="0 0 640 220" role="img"
+           th:attr="aria-label=|${ch.unit()} 단위 심각도별 이벤트 건수 누적 막대, 세로축 최대 ${ch.max()}건. 정확한 값은 아래 표에 있습니다.|">
+        <g class="grid">
+          <g th:each="t : ${ch.ticks()}">
+            <line th:attr="x1=${ch.left()},x2=${ch.right()},y1=${t.y()},y2=${t.y()}"></line>
+            <text class="axis" text-anchor="end" th:attr="x=${ch.tickX()},y=${t.y()}" dy="3" th:text="${t.label()}"></text>
+          </g>
+        </g>
+        <g th:each="col : ${ch.columns()}" class="column" th:classappend="${col.pending()} ? 'pending'">
+          <title th:text="${col.tooltip()}"></title>
+          <rect class="hit" th:attr="x=${col.x()},y=${col.top()},width=${col.width()},height=${col.plotHeight()}"></rect>
+          <rect th:if="${col.pending()}" class="pending-mark" th:attr="x=${col.x()},y=${col.top()},width=${col.width()},height=${col.plotHeight()}"></rect>
+          <rect th:each="seg : ${col.segments()}" th:classappend="|sev-${seg.level()}|"
+                th:attr="x=${col.x()},y=${seg.y()},width=${col.width()},height=${seg.height()}"></rect>
+          <text class="axis" text-anchor="middle" th:if="${!#strings.isEmpty(col.label())}" th:attr="x=${col.center()},y=${ch.labelY()}" th:text="${col.label()}"></text>
+        </g>
+        <line class="baseline" th:attr="x1=${ch.left()},x2=${ch.right()},y1=${ch.baseline()},y2=${ch.baseline()}"></line>
+      </svg>
+    </th:block>
+  </div>
+</th:block>
+</body>
+</html>

@@ -1,0 +1,19 @@
+<ul xmlns:th="http://www.thymeleaf.org" class="menu-tree" th:fragment="list(nodes, treeId)" th:id="${treeId}">
+  <li th:each="node : ${nodes}">
+    <div class="menu-node">
+      <a th:href="@{${'/console' + node.path()}}" th:text="${node.label()}"
+         th:attr="aria-current=${node == page ? 'page' : null}"
+         th:classappend="${trail.contains(node) ? 'in-trail' : ''}"></a>
+      <button type="button" class="branch-toggle" hidden aria-expanded="true"
+              th:if="${!node.children().isEmpty()}"
+              th:attr="aria-label=|Toggle ${node.label()} submenus|,aria-controls=${node.treeId()},data-active-branch=${trail.contains(node)}">
+        <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6">
+          <path d="m5 3 5 5-5 5"/>
+        </svg>
+      </button>
+    </div>
+    <th:block th:if="${!node.children().isEmpty()}">
+      <ul th:replace="~{menu-tree :: list(${node.children()}, ${node.treeId()})}"></ul>
+    </th:block>
+  </li>
+</ul>

@@ -1,0 +1,25 @@
+[Unit]
+Description=MY Log Analyzer GitLab log collector
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=@AGENT_DIR@/myla-ca.pem
+
+[Service]
+Type=simple
+User=myla-service
+EnvironmentFile=@AGENT_DIR@/collector.env
+Environment=LD_LIBRARY_PATH=@ENGINE_DIR@/lib
+ExecStartPre=/usr/bin/test -r @AGENT_DIR@/myla-ca.pem
+ExecStartPre=/usr/bin/test -r /var/log/gitlab/nginx/gitlab_access.log
+ExecStart=@ENGINE_DIR@/bin/fluent-bit -c @AGENT_DIR@/fluent-bit.conf
+Restart=on-failure
+RestartSec=5s
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=@AGENT_DIR@/state
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

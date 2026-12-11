@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title th:text="|${page.label()} · MY Log Analyzer|">MY Log Analyzer</title>
+  <meta name="csrf-token" th:content="${_csrf.token}">
+  <meta name="csrf-header" th:content="${_csrf.headerName}">
+  <link rel="stylesheet" th:href="@{/css/console.css}">
+  <link th:if="${page.path() == '/reports'}" rel="stylesheet" th:href="@{/css/reports.css}">
+  <script th:src="@{/vendor/echarts/echarts.min.js}" defer></script>
+  <script th:src="@{/js/console.js}" defer></script>
+  <script th:src="@{/js/dashboard.js}" defer></script>
+  <script th:src="@{/js/operations.js}" defer></script>
+  <script th:if="${page.path() == '/analytics/heatmap' or page.path() == '/analytics/source-profile'}"
+          th:src="@{/js/visual-analysis.js}" defer></script>
+</head>
+<body th:attr="data-page=${page.path()},data-context=${contextPath}">
+<header class="topbar">
+  <a class="brand" th:href="@{/}"><img th:src="@{/icons/logs.svg}" alt=""> MY Log Analyzer</a>
+  <nav aria-label="Main navigation">
+    <a th:each="item : ${sections}" th:text="${item.label()}"
+       th:href="@{${'/console' + item.path()}}"
+       th:classappend="${item == section ? 'active' : ''}"
+       th:attr="aria-current=${item == page ? 'page' : null}"></a>
+  </nav>
+  <th:block th:replace="~{dashboard-view :: mode}"></th:block>
+  <button type="button" id="theme" aria-pressed="false">Dark theme</button>
+</header>
+<div class="workspace">
+  <aside id="sidebar">
+    <button type="button" id="toggle" class="sidebar-toggle" aria-label="Toggle sidebar"
+            title="Toggle sidebar" aria-controls="navigation" aria-expanded="true">
+      <svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6">
+        <path d="M3 5h14M3 10h14M3 15h14"/>
+      </svg>
+    </button>
+    <nav id="navigation" aria-label="Section navigation">
+      <a class="dashboard-link" th:href="@{/}">Dashboard</a>
+      <a class="section-label" th:text="${section.label()}" th:href="@{${'/console' + section.path()}}"
+         th:attr="aria-current=${section == page ? 'page' : null}"></a>
+      <ul th:replace="~{menu-tree :: list(${section.children()}, null)}"></ul>
+    </nav>
+  </aside>
+  <main>
+    <nav class="breadcrumb" aria-label="Breadcrumb">
+      <a th:href="@{/}">Home</a>
+      <th:block th:each="node : ${trail}">
+        <span aria-hidden="true"> / </span>
+        <a th:if="${node != page}" th:href="@{${'/console' + node.path()}}" th:text="${node.label()}"></a>
+        <span th:if="${node == page}" aria-current="page" th:text="${node.label()}"></span>
+      </th:block>
+    </nav>
+    <div class="heading"><h1 th:text="${page.label()}"></h1><span class="badge" th:text="${dummy ? '실데이터 + 합성' : '실데이터'}"></span></div>
+    <nav class="tabs" aria-label="Views">
+      <a th:each="tab : ${page.tabs()}" th:href="|#view-${tab.id()}|" th:text="${tab.label()}"></a>
+    </nav>
+    <section class="panel" th:each="tab : ${page.tabs()}" th:id="|view-${tab.id()}|">
+        <th:block th:switch="${tab.id()}">
+          <th:block th:case="'dashboard'"><th:block th:replace="~{dashboard-view :: summary}"></th:block></th:block>
+          <th:block th:case="'recent-events'"><th:block th:replace="~{dashboard-view :: events}"></th:block></th:block>
+          <th:block th:case="'collection-guide'"><th:block th:replace="~{operations-view :: guide}"></th:block></th:block>
+          <th:block th:case="'connection-status'"><th:block th:replace="~{operations-view :: connection}"></th:block></th:block>
+          <th:block th:case="'log-assets'"><th:block th:replace="~{operations-view :: connection}"></th:block></th:block>
+          <th:block th:case="'devices'"><th:block th:replace="~{operations-view :: devices}"></th:block></th:block>
+          <th:block th:case="'topology'"><th:block th:replace="~{operations-view :: topology}"></th:block></th:block>
+          <th:block th:case="'infra-objects'"><th:block th:replace="~{operations-view :: classification}"></th:block></th:block>
+          <th:block th:case="'advanced-search'"><th:block th:replace="~{operations-view :: advanced}"></th:block></th:block>
+          <th:block th:case="'live-search'"><th:block th:replace="~{operations-view :: live}"></th:block></th:block>
+          <th:block th:case="'anomalies'"><th:block th:replace="~{operations-view :: anomalies}"></th:block></th:block>
+          <th:block th:case="'message-patterns'"><th:block th:replace="~{operations-view :: patterns}"></th:block></th:block>
+          <th:block th:case="'manual-analysis'"><th:block th:replace="~{operations-view :: analysisForm('BURST','수동분석')}"></th:block></th:block>
+          <th:block th:case="'severity-profile'"><th:block th:replace="~{operations-view :: analysisForm('SEVERITY','심각도 프로파일')}"></th:block></th:block>
+          <th:block th:case="'burst-comparison'"><th:block th:replace="~{operations-view :: analysisForm('BURST','버스트 비교')}"></th:block></th:block>
+          <th:block th:case="'event-heatmap'"><th:block th:replace="~{visual-analysis :: tool('heatmap')}"></th:block></th:block>
+          <th:block th:case="'source-profile'"><th:block th:replace="~{visual-analysis :: tool('sources')}"></th:block></th:block>
+          <th:block th:case="'report-center'"><th:block th:replace="~{operations-view :: reportCenter}"></th:block></th:block>
+          <th:block th:case="'comparison'"><th:block th:replace="~{operations-view :: comparison}"></th:block></th:block>
+          <th:block th:case="'evaluation'"><th:block th:replace="~{dashboard-view :: evaluation}"></th:block></th:block>
+          <th:block th:case="'downloads'"><th:block th:replace="~{dashboard-view :: downloads}"></th:block></th:block>
+        </th:block>
+    </section>
+  </main>
+</div>
+<th:block th:if="${section.path() == '/collection' or section.path() == '/analytics'}" th:insert="~{operations-view :: dialogs}"></th:block>
+</body>
+</html>

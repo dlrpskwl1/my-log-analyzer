@@ -1,0 +1,12 @@
+/target/
+/.local-tools/
+/.local/
+/.ci-tools/
+.venv/
+__pycache__/
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.log

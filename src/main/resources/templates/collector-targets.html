@@ -1,0 +1,49 @@
+<th:block xmlns:th="http://www.thymeleaf.org" th:fragment="registration(synthetic)">
+  <h2>Register a target</h2>
+  <form th:action="@{/collector/targets}" method="post">
+    <input type="hidden" name="synthetic" th:value="${synthetic}">
+    <label>Target name <input name="name" maxlength="80" required></label>
+    <label>Hostname or IP address <input name="host" maxlength="253" required></label>
+    <button type="submit">Register target</button>
+  </form>
+  <p th:if="${error}" role="alert" th:text="${error}"></p>
+  <div th:if="${createdToken}">
+    <p>Copy this token now. It is shown only after registration.</p>
+    <p>Ingest path <code th:text="@{/api/v1/ingest/{id}(id=${createdId})}"></code></p>
+    <p>Bearer token <code th:text="${createdToken}"></code></p>
+  </div>
+</th:block>
+
+<th:block xmlns:th="http://www.thymeleaf.org" th:fragment="status">
+  <h2>Registered targets</h2>
+  <table class="target-table">
+    <thead><tr><th>Target</th><th>Host</th><th>Accepted events</th><th>Last received</th><th>Collection</th><th>Log sources</th><th>Manage</th></tr></thead>
+    <tbody><tr th:each="target : ${targets}">
+      <td th:text="${target.name()}"></td><td th:text="${target.host()}"></td>
+      <td th:text="${target.eventCount()}"></td><td th:text="${target.lastReceived() ?: 'Waiting for logs'}"></td>
+      <td>
+        <form th:action="@{/collector/targets/{id}/state(id=${target.id()})}" method="post">
+          <button class="mode-switch" role="switch" name="enabled" th:value="${!target.enabled()}"
+                  th:attr="aria-checked=${target.enabled()},aria-label=|${target.name()} collection|">
+            <span class="switch-track"></span><span th:text="${target.enabled() ? 'ON' : 'OFF'}"></span>
+          </button>
+        </form>
+      </td>
+      <td>
+        <form class="source-control" th:each="source : ${target.sources()}"
+              th:action="@{/collector/targets/{id}/sources/{source}/state(id=${target.id()},source=${source.name()})}" method="post">
+          <button class="mode-switch" role="switch" name="enabled" th:value="${!source.enabled()}"
+                  th:attr="aria-checked=${source.enabled()},aria-label=${source.name()}">
+            <span class="switch-track"></span><span th:text="${source.name()}"></span>
+          </button>
+        </form>
+      </td>
+      <td>
+        <form th:action="@{/collector/targets/{id}/archive(id=${target.id()})}" method="post" data-archive-target>
+          <button class="remove-target" type="submit" title="Disable collection and remove from active targets">Delete target</button>
+        </form>
+      </td>
+    </tr></tbody>
+  </table>
+  <p th:if="${targets.isEmpty()}">Register a target to obtain an ingest URL and token.</p>
+</th:block>

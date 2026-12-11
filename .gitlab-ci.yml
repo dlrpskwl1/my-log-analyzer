@@ -1,0 +1,111 @@
+stages: [validate, test, build, package, deploy, smoke, rollback]
+
+default:
+  tags: [myla-shell]
+
+.java:
+  cache:
+    key: java25-maven39
+    paths: [.ci-tools/]
+  before_script:
+    - source scripts/ci-toolchain.sh
+
+validate:
+  extends: .java
+  stage: validate
+  script:
+    - java -version
+    - mvn -version
+    - python3 --version
+    - mvn -B -ntp validate
+    - python3 scripts/secret_scan.py
+    - bash -n deploy/release.sh
+    - bash -n deploy/remote-release.sh
+
+java-test:
+  extends: .java
+  stage: test
+  script:
+    - mvn -B -ntp test
+  artifacts:
+    when: always
+    reports:
+      junit: target/surefire-reports/TEST-*.xml
+
+python-test:
+  stage: test
+  script:
+    - python3 -m unittest discover -s tests
+
+collection-preflight:
+  stage: validate
+  when: manual
+  allow_failure: true
+  script:
+    - bash deploy/collection-preflight.sh
+
+war:
+  extends: .java
+  stage: build
+  script:
+    - 'mvn -B -ntp -DskipTests "-Dmla.default-profile=${MLA_BUILD_PROFILE:-default}" "-Dmla.build-revision=$CI_COMMIT_SHA" package'
+  artifacts:
+    paths: [target/my-log-analyzer.war]
+
+package:
+  stage: package
+  needs: [war]
+  script:
+    - tar -czf my-log-analyzer-release.tar.gz -C target my-log-analyzer.war
+    - sha256sum my-log-analyzer-release.tar.gz > my-log-analyzer-release.tar.gz.sha256
+  artifacts:
+    paths: [my-log-analyzer-release.tar.gz, my-log-analyzer-release.tar.gz.sha256]
+
+.production:
+  environment:
+    name: production
+  resource_group: mla-production
+  rules:
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED == "true" && $MLA_DEPLOY_ENABLED == "true"'
+      when: manual
+
+deploy:
+  extends: .production
+  stage: deploy
+  allow_failure: false
+  needs: [package]
+  script:
+    - sha256sum -c my-log-analyzer-release.tar.gz.sha256
+    - mkdir -p release
+    - tar -xzf my-log-analyzer-release.tar.gz -C release
+    - bash deploy/remote-release.sh deploy release/my-log-analyzer.war
+
+smoke:
+  extends: .production
+  stage: smoke
+  needs: [deploy]
+  rules:
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED == "true" && $MLA_DEPLOY_ENABLED == "true"'
+  script:
+    - |
+      for attempt in $(seq 1 20); do
+        if curl --silent --show-error --fail --max-time 5 --proto "=https" \
+          --cacert "${MLA_CA_CERT:?Set the TLS trust certificate file}" \
+          --resolve "${MLA_SMOKE_RESOLVE:?Set the HTTPS host, port and address}" \
+          "${MLA_SMOKE_URL:?Set the HTTPS health URL}" |
+          python3 -c 'import json, os, sys; data = json.load(sys.stdin); sys.exit(not (data.get("status") == "UP" and data.get("revision") == os.environ["CI_COMMIT_SHA"]))' 2>/dev/null
+        then
+          echo "Healthy application at revision $CI_COMMIT_SHA"
+          exit 0
+        fi
+        sleep 3
+      done
+      exit 1
+
+rollback:
+  extends: .production
+  stage: rollback
+  needs: [deploy]
+  allow_failure: true
+  script:
+    - bash deploy/remote-release.sh rollback

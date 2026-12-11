@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Live collection · MY Log Analyzer</title>
+  <link rel="stylesheet" th:href="@{/css/console.css}">
+</head>
+<body>
+<header class="topbar"><a class="brand" th:href="@{/}">MY Log Analyzer</a></header>
+<main>
+  <nav class="breadcrumb" aria-label="Breadcrumb"><a th:href="@{/console/collection/targets}">Collection / Targets</a> / Live collection</nav>
+  <h1>Live collection</h1>
+  <nav class="tabs" aria-label="Data sets">
+    <a th:href="@{/collector}" th:attr="aria-current=${!synthetic ? 'page' : null}">Live logs</a>
+    <a th:href="@{/collector(synthetic=true)}" th:attr="aria-current=${synthetic ? 'page' : null}">Synthetic tests</a>
+  </nav>
+  <section class="panel">
+    <th:block th:replace="~{collector-targets :: registration(${synthetic})}"></th:block>
+  </section>
+  <section class="panel">
+    <th:block th:replace="~{collector-targets :: status}"></th:block>
+  </section>
+  <section class="panel" th:unless="${targets.isEmpty()}">
+    <h2>Import log file</h2>
+    <form th:action="@{/collector/upload}" method="post" enctype="multipart/form-data">
+      <input type="hidden" name="synthetic" th:value="${synthetic}">
+      <label>Target <select name="target" required>
+        <option th:each="target : ${targets}" th:value="${target.id()}" th:text="${target.name()}"></option>
+      </select></label>
+      <label>Format <select name="format">
+        <option value="ndjson">NDJSON</option><option value="json">JSON</option>
+        <option value="csv">CSV</option><option value="syslog">Syslog</option><option value="gitlab">GitLab JSON lines</option>
+      </select></label>
+      <label>Log file <input name="file" type="file" required></label>
+      <button type="submit">Import</button>
+    </form>
+    <p th:if="${notice}" role="status" th:text="${notice}"></p>
+  </section>
+  <section class="panel">
+    <h2>Recent logs</h2>
+    <form th:action="@{/collector}" method="get">
+      <input type="hidden" name="synthetic" th:value="${synthetic}">
+      <label>Message contains <input name="query" maxlength="120" th:value="${query}"></label>
+      <button type="submit">Search</button>
+      <a th:href="@{/collector/logs.csv(synthetic=${synthetic},query=${query})}">Download CSV</a>
+    </form>
+    <table>
+      <thead><tr><th>Time</th><th>Target</th><th>Severity</th><th>Message</th></tr></thead>
+      <tbody><tr th:each="event : ${events}">
+        <td th:text="${event.time()}"></td><td th:text="${event.target()}"></td>
+        <td th:text="${event.severity()}"></td><td th:text="${event.message()}"></td>
+      </tr></tbody>
+    </table>
+  </section>
+  <section class="panel">
+    <h2>Anomaly analysis</h2>
+    <p>Last 24 hours, up to 20,000 events. Status <strong th:text="${analysis.status()}"></strong></p>
+    <form th:action="@{/collector/analysis}" method="post">
+      <input type="hidden" name="synthetic" th:value="${synthetic}">
+      <button type="submit">Run analysis</button>
+    </form>
+    <p th:if="${analysis.status() == 'RUNNING'}"><a th:href="@{/collector(synthetic=${synthetic})}">Refresh status</a></p>
+    <div th:if="${analysis.data() != null}">
+      <a th:href="@{/collector/analysis.md(synthetic=${synthetic})}">Download Markdown</a>
+      <p th:text="|${analysis.data().path('eventCount').asInt()} events analyzed|"></p>
+      <table>
+        <thead><tr><th>Minute</th><th>Events</th><th>Errors</th><th>Methods</th></tr></thead>
+        <tbody><tr th:each="anomaly : ${analysis.data().path('anomalies')}">
+          <td th:text="${anomaly.path('minute').asText()}"></td><td th:text="${anomaly.path('events').asInt()}"></td>
+          <td th:text="${anomaly.path('errors').asInt()}"></td><td th:text="${anomaly.path('methods')}"></td>
+        </tr></tbody>
+      </table>
+      <p th:if="${analysis.data().path('anomalies').isEmpty()}">No anomaly was detected in this run.</p>
+    </div>
+  </section>
+</main>
+</body>
+</html>
