@@ -1,10 +1,12 @@
 # MY Log Analyzer
 
-대학원 인공지능특론세미나 기말과제. 여러 서버에서 올라오는 로그를 받아 민감값을 마스킹하고, 수집 장애를 확인하고, 같은 운영 데이터에서 검색·분석·보고서를 만드는 웹 관제 도구입니다.
+장애가 나면 운영자는 여러 서버에 접속해 서로 다른 형식의 로그를 열고, 시간대와 오류 메시지를 맞춰 보며 원인을 좁힙니다. 로그가 조용할 때도 실제로 이벤트가 없는지, 수집이 멈췄는지부터 확인해야 합니다. 이런 반복 작업을 줄이기 위해 MY Log Analyzer를 만들었습니다.
 
-**제출 자료** · [발표자료 PDF](docs/presentation/MY-Log-Analyzer.pdf) · [합성 입력](samples/quick.ndjson) · [정답 레이블](samples/quick.labels.json) · [측정값](samples/quick.metrics.json).
+MY Log Analyzer는 여러 서버의 로그를 한곳에 모아 민감값을 마스킹하고, 같은 화면에서 수집 상태와 오류 추이를 확인하는 웹 관제 도구입니다. 히트맵으로 오류가 몰린 시간대를 찾고, 수집원별 분포와 검색 결과를 대조해 먼저 살펴볼 장비와 로그를 좁힐 수 있습니다. 확인한 결과는 기간별 보고서로 저장해 교대 근무나 장애 회고에 활용합니다.
 
-## 채점자가 바로 실행하는 방법
+**프로젝트 자료** · [소개 자료 PDF](docs/presentation/MY-Log-Analyzer.pdf) · [합성 입력](samples/quick.ndjson) · [정답 레이블](samples/quick.labels.json) · [측정값](samples/quick.metrics.json)
+
+## 로컬에서 바로 실행하기
 
 JDK 25와 Maven 3.9.x가 필요합니다. Java 실행 파일이 PATH에 잡혀 있거나 JAVA_HOME으로 지정되어 있는지 확인합니다.
 
