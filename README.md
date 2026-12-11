@@ -6,6 +6,8 @@ MY Log Analyzer는 여러 서버의 로그를 한곳에 모아 민감값을 마�
 
 **프로젝트 자료** · [소개 자료 PDF](docs/presentation/MY-Log-Analyzer.pdf) · [합성 입력](samples/quick.ndjson) · [정답 레이블](samples/quick.labels.json) · [측정값](samples/quick.metrics.json)
 
+**설치 전 확인** · [전체 실행 환경 및 의존성 명세](docs/DEPENDENCIES.md)에서 로컬 데모와 운영 환경, CI 도구, Java·Python·UI 라이브러리를 확인할 수 있습니다.
+
 ## 로컬에서 바로 실행하기
 
 JDK 25와 Maven 3.9.x가 필요합니다. Java 실행 파일이 PATH에 잡혀 있거나 JAVA_HOME으로 지정되어 있는지 확인합니다.
